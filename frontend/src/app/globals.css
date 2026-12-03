@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html, body { min-height: 100%; }
+body { @apply text-ink antialiased; }
+
+@layer components {
+  /* ---- Giao diện trẻ em: nút to, bo tròn, có "độ nảy" để dễ chạm trên máy tính bảng ---- */
+  .kid-btn {
+    @apply inline-flex min-h-[56px] items-center justify-center gap-2 rounded-3xl px-6 text-xl font-bold shadow-pop
+      transition active:translate-y-1 active:shadow-none disabled:opacity-50 disabled:active:translate-y-0;
+  }
+  .kid-btn-primary { @apply kid-btn bg-brand-500 text-white hover:bg-brand-600; }
+  .kid-btn-sun { @apply kid-btn bg-sun-400 text-ink hover:bg-sun-300; }
+  .kid-btn-ghost { @apply kid-btn bg-white text-ink hover:bg-brand-50; }
+  .kid-card { @apply rounded-[28px] bg-white p-5 shadow-pop; }
+
+  /* ---- Giao diện người lớn: gọn, nhiều thông tin ---- */
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
+  .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+  .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
+  .card { @apply rounded-xl border border-slate-200 bg-white shadow-card; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100; }
+  .label { @apply mb-1 block text-sm font-medium text-slate-700; }
+  .chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
+  .th { @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .td { @apply px-3 py-2 text-sm; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white !important; }
+}

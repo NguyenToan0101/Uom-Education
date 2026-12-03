@@ -1,0 +1,27 @@
+.env
+*.local
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Java
+backend/target/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+ai-service/.env
+
+# Node
+node_modules/
+.next/
+frontend/out/
+*.tsbuildinfo
+
+# Dữ liệu cục bộ (ghi âm khi STORAGE_TYPE=filesystem)
+data/
+backend/data/
+*.egg-info/

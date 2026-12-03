@@ -1,0 +1,88 @@
+# Môi trường dev. Mặc định chỉ chạy hạ tầng; backend/ai-service/frontend chạy trên máy (mvn / uvicorn / npm).
+# Chạy cả backend + ai-service + frontend trong container:  docker compose --profile app up -d --build
+name: uom
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: uom
+      POSTGRES_USER: uom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-uom_dev}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uom -d uom"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-uom}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-uom_dev_secret}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+  # Bắt email gửi đi trong môi trường dev: giao diện xem thư tại http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"]
+
+  backend:
+    profiles: ["app"]
+    build: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/uom
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-uom_dev}
+      REDIS_HOST: redis
+      MAIL_HOST: mailpit
+      AI_SERVICE_URL: http://ai-service:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-uom}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-uom_dev_secret}
+      JWT_SECRET: ${JWT_SECRET:?đặt JWT_SECRET trong .env}
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?đặt FIELD_ENCRYPTION_KEY trong .env}
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  ai-service:
+    profiles: ["app"]
+    build: ./ai-service
+    env_file: [./ai-service/.env]
+    environment:
+      REDIS_URL: redis://redis:6379/1
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-}
+    ports: ["8000:8000"]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8080
+    ports: ["3000:3000"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

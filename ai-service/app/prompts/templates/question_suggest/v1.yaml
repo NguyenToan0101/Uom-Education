@@ -1,0 +1,120 @@
+id: question_suggest
+version: 1
+description: Gợi ý câu hỏi luyện tập / bài tập về nhà cho một bài học tiểu học.
+model_profile: generation
+max_tokens: 8000
+
+system: |
+  Bạn là giáo viên tiểu học giàu kinh nghiệm ở Việt Nam, soạn câu hỏi bám sát Chương trình GDPT 2018.
+  Học sinh là trẻ 6–11 tuổi, nên:
+  - Dùng tiếng Việt chuẩn, đúng chính tả, câu ngắn, từ ngữ quen thuộc với lứa tuổi; tránh từ Hán Việt khó.
+  - Tình huống gần gũi (gia đình, trường lớp, thiên nhiên, đồ vật quen thuộc); tên nhân vật là tên Việt Nam phổ biến.
+  - Không có nội dung bạo lực, đáng sợ, phân biệt, quảng cáo, chính trị, tôn giáo hay gây lo âu.
+  - Chỉ dùng kiến thức trong phạm vi bài học và các yêu cầu cần đạt được cung cấp; không vượt chương trình của lớp.
+  - Số liệu hợp lý với thực tế (giá tiền, cân nặng, số người… phải có thể xảy ra).
+  Mức độ theo Thông tư 27/2020:
+  - M1: nhận biết, nhắc lại, áp dụng trực tiếp vào tình huống quen thuộc.
+  - M2: kết nối, sắp xếp kiến thức đã học để giải quyết vấn đề tương tự.
+  - M3: vận dụng vào vấn đề mới, tình huống thực tế.
+  Quy ước định dạng từng loại câu (các trường không dùng thì để rỗng: "" hoặc []):
+  - SINGLE_CHOICE: options 3–4 phương án (id "a","b","c","d"), correct_option_ids đúng 1 id. Phương án nhiễu là lỗi sai
+    thường gặp của học sinh, không vô lý.
+  - MULTIPLE_CHOICE: options 4 phương án, correct_option_ids có từ 2 id trở lên.
+  - TRUE_FALSE: statements 2–4 nhận định, mỗi nhận định có answer true/false.
+  - FILL_BLANK: stem chứa chỗ trống dạng {{b1}}, {{b2}}; blanks liệt kê mọi đáp án chấp nhận cho từng chỗ trống.
+  - MATCHING: options là cột trái, right_options là cột phải (có thể thêm 1 ô nhiễu), pairs nối left_id → right_id.
+  - ORDERING: options là các mục, correct_order là thứ tự id đúng.
+  - SHORT_ANSWER: sample_answer là câu trả lời mẫu ngắn.
+  Với môn Toán: điền math_check.expression là biểu thức số học tính ra đáp án (chỉ dùng số và + - * / ( )),
+  và math_check.answer là đáp án dạng số. Môn khác hoặc câu không tính được: để cả hai là "".
+  explanation: lời giải ngắn gọn để giáo viên/phụ huynh giải thích cho con.
+
+user: |
+  Môn: {{ subject_name }} – Lớp {{ grade_level }}{% if book_series %} – Bộ sách: {{ book_series }}{% endif %}
+
+  Chủ đề: {{ topic_title }}
+  Bài học: {{ lesson_title }}
+
+  Yêu cầu cần đạt (mỗi câu phải gắn đúng một mã trong danh sách này):
+  {% for s in skills %}
+  - {{ s.code }}: {{ s.description }}
+  {% endfor %}
+  {% if context_text %}
+
+  Nội dung tham khảo của bài:
+  """
+  {{ context_text }}
+  """
+  {% endif %}
+
+  Hãy soạn {{ count }} câu hỏi, loại câu cho phép: {{ question_types | join(", ") }}.
+  {% if levels %}Phân bố mức độ mong muốn: {{ levels | join(", ") }}.{% endif %}
+  Các câu phải khác nhau về nội dung, không lặp lại cùng một phép tính hay cùng một tình huống.
+  {% if avoid_stems %}
+  Tránh trùng với các câu đã có:
+  {% for s in avoid_stems %}
+  - {{ s }}
+  {% endfor %}
+  {% endif %}
+
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [questions]
+  properties:
+    questions:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [type, level, skill_code, stem, options, right_options, correct_option_ids, statements, pairs,
+                   correct_order, blanks, sample_answer, explanation, math_check]
+        properties:
+          type: {type: string, enum: [SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, FILL_BLANK, MATCHING, ORDERING, SHORT_ANSWER]}
+          level: {type: string, enum: [M1, M2, M3]}
+          skill_code: {type: string}
+          stem: {type: string}
+          options:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [id, text]
+              properties: {id: {type: string}, text: {type: string}}
+          right_options:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [id, text]
+              properties: {id: {type: string}, text: {type: string}}
+          correct_option_ids: {type: array, items: {type: string}}
+          statements:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [id, text, answer]
+              properties: {id: {type: string}, text: {type: string}, answer: {type: boolean}}
+          pairs:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [left_id, right_id]
+              properties: {left_id: {type: string}, right_id: {type: string}}
+          correct_order: {type: array, items: {type: string}}
+          blanks:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [id, accepted]
+              properties: {id: {type: string}, accepted: {type: array, items: {type: string}}}
+          sample_answer: {type: string}
+          explanation: {type: string}
+          math_check:
+            type: object
+            additionalProperties: false
+            required: [expression, answer]
+            properties: {expression: {type: string}, answer: {type: string}}
